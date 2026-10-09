@@ -35,6 +35,13 @@ export function IntroScreen({ storageKey, trigger }: Props) {
         : sessionStorage.getItem(storageKey) === "1";
     if (!shouldShow) return;
 
+    // shouldShow dépend de sessionStorage, une API navigateur absente côté
+    // serveur : la lire pendant le rendu (ou via un initialiseur paresseux de
+    // useState) casserait le rendu serveur de ce Client Component. Cet effet
+    // n'est donc pas un simple miroir d'état déplaçable au rendu —
+    // setVisible(true) est la première étape d'une séquence (audio, timers,
+    // sessionStorage) qui ne peut exister que côté client, dans un effet.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setVisible(true);
     playBonjour();
 

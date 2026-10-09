@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { clorChantier, type ChantierActionState } from "./actions";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -29,9 +29,12 @@ export function ClotureChantierForm({ chantier }: { chantier: Chantier }) {
   const [description, setDescription] = useState("");
   const [photoSelectionnee, setPhotoSelectionnee] = useState(false);
 
-  useEffect(() => {
+  // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
+  const [successPrecedent, setSuccessPrecedent] = useState(state.success);
+  if (state.success !== successPrecedent) {
+    setSuccessPrecedent(state.success);
     if (state.success) setShowForm(false);
-  }, [state.success]);
+  }
 
   return (
     <div>

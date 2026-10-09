@@ -70,13 +70,18 @@ export function ClotureChantierInfo({
   dateCloture: string | null;
   dateLimiteContestation: string | null;
 }) {
+  // Capturé une seule fois au montage plutôt que lu directement pendant le
+  // rendu (Date.now() est impur — react-hooks/purity) : sans incidence ici,
+  // ce composant ne re-rend jamais avec des props inchangées en usage réel.
+  const [maintenant] = useState(() => Date.now());
+
   if (statut !== "termine" && statut !== "conteste") return null;
   if (!descriptionCloture) return null;
 
   const peutContester =
     statut === "termine" &&
     dateLimiteContestation &&
-    new Date(dateLimiteContestation).getTime() > Date.now();
+    new Date(dateLimiteContestation).getTime() > maintenant;
 
   return (
     <section className="mb-6 rounded-xl border border-slate-200 bg-white p-5">

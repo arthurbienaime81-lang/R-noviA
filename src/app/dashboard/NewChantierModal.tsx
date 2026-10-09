@@ -13,11 +13,17 @@ export function NewChantierModal() {
   const [state, formAction] = useFormState(createChantier, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
+  // Ajustement pendant le rendu (pas dans un effet — react-hooks/set-state-in-effect) :
+  // détecte la transition de state.success exactement comme le faisait
+  // l'ancien useEffect(fn, [state.success]).
+  const [successPrecedent, setSuccessPrecedent] = useState(state.success);
+  if (state.success !== successPrecedent) {
+    setSuccessPrecedent(state.success);
+    if (state.success) setOpen(false);
+  }
+
   useEffect(() => {
-    if (state.success) {
-      formRef.current?.reset();
-      setOpen(false);
-    }
+    if (state.success) formRef.current?.reset();
   }, [state.success]);
 
   return (

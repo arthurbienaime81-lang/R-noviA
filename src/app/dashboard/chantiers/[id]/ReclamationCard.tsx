@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
   updatePrioriteReclamation,
@@ -59,9 +59,14 @@ export function ReclamationCard({
   const [descriptionResolution, setDescriptionResolution] = useState("");
   const [photoSelectionnee, setPhotoSelectionnee] = useState(false);
 
-  useEffect(() => {
+  // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
+  const [clotureSuccessPrecedent, setClotureSuccessPrecedent] = useState(
+    clotureState.success,
+  );
+  if (clotureState.success !== clotureSuccessPrecedent) {
+    setClotureSuccessPrecedent(clotureState.success);
     if (clotureState.success) setShowClotureForm(false);
-  }, [clotureState.success]);
+  }
 
   function handleNoteSave() {
     startTransition(async () => {
