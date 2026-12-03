@@ -2,59 +2,68 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
-import { submitReclamation, type PublicActionState } from "./actions";
+import { submitReclamation, obtenirUrlUploadPhotoReclamationClient, type PublicActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CATEGORIES_RECLAMATION, CANAUX_RECLAMATION } from "@/lib/priorites";
-import {
-  MAX_PHOTOS_RECLAMATION,
-  MAX_PHOTO_SIZE_BYTES,
-  ALLOWED_PHOTO_TYPES,
-} from "@/lib/uploads";
+import { MAX_PHOTOS_RECLAMATION } from "@/lib/uploads";
+import { uploaderPhoto } from "@/lib/clientUpload";
 
 const initialState: PublicActionState = { error: null, success: false };
 const MAX_PHOTOS = MAX_PHOTOS_RECLAMATION;
+
+type PhotoEnCours = {
+  cle: string;
+  nom: string;
+  statut: "uploading" | "done" | "error";
+  path?: string;
+  erreur?: string;
+};
 
 export function ReclamationForm({ token }: { token: string }) {
   const action = submitReclamation.bind(null, token);
   const [state, formAction] = useFormState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<PhotoEnCours[]>([]);
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();
   }, [state.success]);
 
-  function handlePhotosChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const input = e.target;
-    const files = Array.from(input.files ?? []);
-    const messages: string[] = [];
+  async function handlePhotosChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const fichiers = Array.from(e.target.files ?? []).slice(0, MAX_PHOTOS);
 
-    let valides = files.filter((file) => {
-      if (!ALLOWED_PHOTO_TYPES.includes(file.type as (typeof ALLOWED_PHOTO_TYPES)[number])) {
-        messages.push(`« ${file.name} » n'est pas une image valide (JPG, PNG ou WEBP).`);
-        return false;
-      }
-      if (file.size > MAX_PHOTO_SIZE_BYTES) {
-        messages.push(`« ${file.name} » dépasse la taille maximale de 5 Mo.`);
-        return false;
-      }
-      return true;
-    });
+    const enCours: PhotoEnCours[] = fichiers.map((file, index) => ({
+      cle: `${file.name}-${index}-${Date.now()}`,
+      nom: file.name,
+      statut: "uploading",
+    }));
+    setPhotos(enCours);
 
-    if (valides.length > MAX_PHOTOS) {
-      messages.push(`Seules les ${MAX_PHOTOS} premières photos valides ont été conservées.`);
-      valides = valides.slice(0, MAX_PHOTOS);
-    }
-
-    // On ne peut pas juste avertir : on réassigne réellement la sélection de
-    // l'input aux fichiers valides retenus, pour que ce qui est envoyé au
-    // serveur corresponde exactement à ce que l'utilisateur voit.
-    const dataTransfer = new DataTransfer();
-    valides.forEach((file) => dataTransfer.items.add(file));
-    input.files = dataTransfer.files;
-
-    setPhotoError(messages.length > 0 ? messages.join(" ") : null);
+    await Promise.all(
+      fichiers.map(async (file, index) => {
+        const resultat = await uploaderPhoto(
+          file,
+          "reclamation-photos",
+          (contentType) => obtenirUrlUploadPhotoReclamationClient(token, contentType),
+          { recompresser: { maxDimension: 1920, qualite: 0.82 } },
+        );
+        setPhotos((precedentes) =>
+          precedentes.map((p, i) =>
+            i === index
+              ? resultat.error
+                ? { ...p, statut: "error", erreur: resultat.error }
+                : { ...p, statut: "done", path: resultat.path }
+              : p,
+          ),
+        );
+      }),
+    );
   }
+
+  const uploadsEnCours = photos.some((p) => p.statut === "uploading");
+  const photosReussies = photos.filter(
+    (p): p is PhotoEnCours & { path: string } => p.statut === "done" && Boolean(p.path),
+  );
 
   if (state.success) {
     return (
@@ -132,16 +141,40 @@ export function ReclamationForm({ token }: { token: string }) {
         </label>
         <input
           type="file"
-          name="photos"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*,.heic,.heif"
           multiple
           onChange={handlePhotosChange}
           className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
-        {photoError && <p className="mt-1 text-xs text-red-600">{photoError}</p>}
+        {photosReussies.map((p) => (
+          <input key={p.cle} type="hidden" name="photoPaths" value={p.path} />
+        ))}
+        {photos.map((p) => (
+          <p
+            key={p.cle}
+            className={`mt-1 text-xs ${
+              p.statut === "error"
+                ? "text-red-600"
+                : p.statut === "done"
+                  ? "text-green-600"
+                  : "text-slate-500"
+            }`}
+          >
+            {p.nom} —{" "}
+            {p.statut === "uploading"
+              ? "envoi en cours..."
+              : p.statut === "done"
+                ? "prête ✓"
+                : p.erreur}
+          </p>
+        ))}
       </div>
 
-      <SubmitButton className="w-full py-3" pendingLabel="Envoi...">
+      <SubmitButton
+        className="w-full py-3"
+        pendingLabel="Envoi..."
+        disabled={uploadsEnCours}
+      >
         Envoyer
       </SubmitButton>
     </form>

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
-import { uploadPhoto, type ChantierActionState } from "./actions";
+import { uploadPhoto, obtenirUrlUploadPhotoChantier, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { uploaderPhoto } from "@/lib/clientUpload";
 
 const initialState: ChantierActionState = { error: null, success: false };
 
@@ -12,21 +13,46 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
   const [state, formAction] = useFormState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [uploadEnCours, setUploadEnCours] = useState(false);
+  const [uploadErreur, setUploadErreur] = useState<string | null>(null);
 
   // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
   const [successPrecedent, setSuccessPrecedent] = useState(state.success);
   if (state.success !== successPrecedent) {
     setSuccessPrecedent(state.success);
-    if (state.success) setPreview(null);
+    if (state.success) {
+      setPreview(null);
+      setPhotoPath(null);
+      setUploadErreur(null);
+    }
   }
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();
   }, [state.success]);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     setPreview(file ? URL.createObjectURL(file) : null);
+    setPhotoPath(null);
+    setUploadErreur(null);
+    if (!file) return;
+
+    setUploadEnCours(true);
+    const resultat = await uploaderPhoto(
+      file,
+      "chantier-photos",
+      (contentType) => obtenirUrlUploadPhotoChantier(chantierId, contentType),
+      { recompresser: { maxDimension: 1920, qualite: 0.82 } },
+    );
+    setUploadEnCours(false);
+
+    if (!resultat.path) {
+      setUploadErreur(resultat.error ?? "Impossible d'envoyer la photo.");
+      return;
+    }
+    setPhotoPath(resultat.path);
   }
 
   return (
@@ -38,12 +64,12 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
       )}
       <input
         type="file"
-        name="photo"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         required
         onChange={handleFileChange}
         className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
       />
+      <input type="hidden" name="photoPath" value={photoPath ?? ""} />
       {preview && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -52,6 +78,11 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
           className="h-32 w-32 rounded-md border border-slate-200 object-cover"
         />
       )}
+      {uploadEnCours && <p className="text-xs text-slate-500">Envoi de la photo...</p>}
+      {uploadErreur && <p className="text-xs text-red-600">{uploadErreur}</p>}
+      {photoPath && !uploadEnCours && (
+        <p className="text-xs text-green-600">Photo prête ✓</p>
+      )}
       <input
         type="text"
         name="caption"
@@ -59,7 +90,9 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
         maxLength={200}
         className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
       />
-      <SubmitButton pendingLabel="Envoi...">Ajouter la photo</SubmitButton>
+      <SubmitButton pendingLabel="Envoi..." disabled={!photoPath || uploadEnCours}>
+        Ajouter la photo
+      </SubmitButton>
     </form>
   );
 }
