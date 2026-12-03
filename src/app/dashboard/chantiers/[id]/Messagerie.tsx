@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
 import { sendMessageEntreprise, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +11,7 @@ const initialState: ChantierActionState = { error: null, success: false };
 
 export function Messagerie({
   chantierId,
-  messages,
+  messages: messagesInitiaux,
 }: {
   chantierId: string;
   messages: Message[];
@@ -19,6 +19,18 @@ export function Messagerie({
   const action = sendMessageEntreprise.bind(null, chantierId);
   const [state, formAction] = useFormState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  const [messages, setMessages] = useState(messagesInitiaux);
+  // Ajustement pendant le rendu (pas dans un effet) : quand la Server Action
+  // révalide la page, Next.js livre une liste de messages à jour dans la
+  // même réponse que la résolution de l'action (confirmé empiriquement —
+  // les deux arrivent ensemble, aucun délai distinct). Se resynchroniser
+  // sur cette prop suffit donc : ajouter le message en plus via state.success
+  // le compterait deux fois, puisqu'il serait déjà dans messagesInitiaux.
+  const [messagesServeur, setMessagesServeur] = useState(messagesInitiaux);
+  if (messagesInitiaux !== messagesServeur) {
+    setMessagesServeur(messagesInitiaux);
+    setMessages(messagesInitiaux);
+  }
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
 import { sendMessageClient, type PublicActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +11,7 @@ const initialState: PublicActionState = { error: null, success: false };
 
 export function MessagerieClient({
   token,
-  messages,
+  messages: messagesInitiaux,
 }: {
   token: string;
   messages: Message[];
@@ -19,6 +19,16 @@ export function MessagerieClient({
   const action = sendMessageClient.bind(null, token);
   const [state, formAction] = useFormState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  // État local affiché immédiatement à l'envoi — voir Messagerie.tsx
+  // (composant miroir côté dashboard) pour le détail du raisonnement.
+  const [messages, setMessages] = useState(messagesInitiaux);
+  // Ajustement pendant le rendu (pas dans un effet) — voir Messagerie.tsx :
+  // la prop fraîche suffit, pas besoin d'un ajout optimiste séparé.
+  const [messagesServeur, setMessagesServeur] = useState(messagesInitiaux);
+  if (messagesInitiaux !== messagesServeur) {
+    setMessagesServeur(messagesInitiaux);
+    setMessages(messagesInitiaux);
+  }
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();
