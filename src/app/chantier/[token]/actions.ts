@@ -17,8 +17,13 @@ import {
 } from "@/lib/uploads";
 import { sousLaLimite } from "@/lib/rateLimit";
 import { erreurLongueur } from "@/lib/validation";
+import type { Message } from "@/lib/types";
 
-export type PublicActionState = { error: string | null; success: boolean };
+export type PublicActionState = {
+  error: string | null;
+  success: boolean;
+  message?: Message;
+};
 
 // Résout le lien_token (uuid non devinable) en chantier, via le client
 // service_role. Toutes les écritures ci-dessous sont ensuite scopées à ce
@@ -318,13 +323,17 @@ export async function sendMessageClient(
     };
   }
 
-  const { error } = await admin.from("messages").insert({
-    chantier_id: chantier.id,
-    contenu,
-    auteur: "client",
-  });
+  const { data: nouveauMessage, error } = await admin
+    .from("messages")
+    .insert({
+      chantier_id: chantier.id,
+      contenu,
+      auteur: "client",
+    })
+    .select()
+    .single<Message>();
 
-  if (error) {
+  if (error || !nouveauMessage) {
     return { error: "Impossible d'envoyer le message.", success: false };
   }
 
@@ -341,5 +350,5 @@ export async function sendMessageClient(
   }
 
   revalidatePath(`/chantier/${token}`);
-  return { error: null, success: true };
+  return { error: null, success: true, message: nouveauMessage };
 }

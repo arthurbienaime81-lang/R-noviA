@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
 import { sendMessageEntreprise, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +11,7 @@ const initialState: ChantierActionState = { error: null, success: false };
 
 export function Messagerie({
   chantierId,
-  messages,
+  messages: messagesInitiaux,
 }: {
   chantierId: string;
   messages: Message[];
@@ -19,6 +19,31 @@ export function Messagerie({
   const action = sendMessageEntreprise.bind(null, chantierId);
   const [state, formAction] = useFormState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  // État local affiché immédiatement à l'envoi, sans attendre le prochain
+  // rendu du Server Component parent (qui ne se reproduit qu'à la prochaine
+  // navigation) — revalidatePath() rafraîchit les données pour la prochaine
+  // visite mais ne pousse rien vers ce composant déjà monté.
+  const [messages, setMessages] = useState(messagesInitiaux);
+  // Ajustement pendant le rendu (pas dans un effet) : détecte que le parent
+  // a fourni une liste plus fraîche — nouvelle navigation, autre action qui
+  // revalide la page — et la reprend comme base avant que l'ajout optimiste
+  // ci-dessous ne reste la seule source de vérité jusqu'au démontage.
+  const [messagesServeur, setMessagesServeur] = useState(messagesInitiaux);
+  if (messagesInitiaux !== messagesServeur) {
+    setMessagesServeur(messagesInitiaux);
+    setMessages(messagesInitiaux);
+  }
+
+  // Ajustement pendant le rendu (pas dans un effet) : ajoute le nouveau
+  // message dès que l'action réussit, en détectant la transition d'état
+  // comme le faisait l'ancien useEffect(fn, [state.success, state.message]).
+  const [etatPrecedent, setEtatPrecedent] = useState(state);
+  if (state !== etatPrecedent) {
+    setEtatPrecedent(state);
+    if (state.success && state.message) {
+      setMessages((precedents) => [...precedents, state.message!]);
+    }
+  }
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();

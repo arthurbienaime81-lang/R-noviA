@@ -14,11 +14,16 @@ import type {
   StatutChantier,
   StatutEtape,
   Priorite,
+  Message,
 } from "@/lib/types";
 import { validatePhotoFile, extensionFromMimeType } from "@/lib/uploads";
 import { erreurLongueur } from "@/lib/validation";
 
-export type ChantierActionState = { error: string | null; success: boolean };
+export type ChantierActionState = {
+  error: string | null;
+  success: boolean;
+  message?: Message;
+};
 
 async function logActivite(
   supabase: SupabaseClient,
@@ -336,13 +341,17 @@ export async function sendMessageEntreprise(
   if (erreurContenu) return { error: erreurContenu, success: false };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("messages").insert({
-    chantier_id: chantierId,
-    contenu,
-    auteur: "entreprise",
-  });
+  const { data: nouveauMessage, error } = await supabase
+    .from("messages")
+    .insert({
+      chantier_id: chantierId,
+      contenu,
+      auteur: "entreprise",
+    })
+    .select()
+    .single<Message>();
 
-  if (error) {
+  if (error || !nouveauMessage) {
     return { error: "Impossible d'envoyer le message.", success: false };
   }
 
@@ -363,7 +372,7 @@ export async function sendMessageEntreprise(
   }
 
   revalidatePath(`/dashboard/chantiers/${chantierId}`);
-  return { error: null, success: true };
+  return { error: null, success: true, message: nouveauMessage };
 }
 
 // ━━━ Étape 03 — Qualification ━━━
