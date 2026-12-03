@@ -71,6 +71,11 @@ export function MesReclamations({
   token: string;
   reclamations: ReclamationClient[];
 }) {
+  // Capturé une seule fois au montage plutôt que lu directement pendant le
+  // rendu (Date.now() est impur — react-hooks/purity) : sans incidence ici,
+  // ce composant ne re-rend jamais avec des props inchangées en usage réel.
+  const [maintenant] = useState(() => Date.now());
+
   if (reclamations.length === 0) return null;
 
   return (
@@ -79,7 +84,7 @@ export function MesReclamations({
         const peutContester =
           reclamation.statut === "resolue" &&
           reclamation.date_limite_contestation &&
-          new Date(reclamation.date_limite_contestation).getTime() > Date.now();
+          new Date(reclamation.date_limite_contestation).getTime() > maintenant;
 
         return (
           <li

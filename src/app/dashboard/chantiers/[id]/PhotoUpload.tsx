@@ -13,11 +13,15 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
+  // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
+  const [successPrecedent, setSuccessPrecedent] = useState(state.success);
+  if (state.success !== successPrecedent) {
+    setSuccessPrecedent(state.success);
+    if (state.success) setPreview(null);
+  }
+
   useEffect(() => {
-    if (state.success) {
-      formRef.current?.reset();
-      setPreview(null);
-    }
+    if (state.success) formRef.current?.reset();
   }, [state.success]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
