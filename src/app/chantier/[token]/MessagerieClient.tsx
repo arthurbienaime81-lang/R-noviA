@@ -22,20 +22,12 @@ export function MessagerieClient({
   // État local affiché immédiatement à l'envoi — voir Messagerie.tsx
   // (composant miroir côté dashboard) pour le détail du raisonnement.
   const [messages, setMessages] = useState(messagesInitiaux);
-  // Ajustement pendant le rendu (pas dans un effet) — voir Messagerie.tsx.
+  // Ajustement pendant le rendu (pas dans un effet) — voir Messagerie.tsx :
+  // la prop fraîche suffit, pas besoin d'un ajout optimiste séparé.
   const [messagesServeur, setMessagesServeur] = useState(messagesInitiaux);
   if (messagesInitiaux !== messagesServeur) {
     setMessagesServeur(messagesInitiaux);
     setMessages(messagesInitiaux);
-  }
-
-  // Ajustement pendant le rendu (pas dans un effet) : voir Messagerie.tsx.
-  const [etatPrecedent, setEtatPrecedent] = useState(state);
-  if (state !== etatPrecedent) {
-    setEtatPrecedent(state);
-    if (state.success && state.message) {
-      setMessages((precedents) => [...precedents, state.message!]);
-    }
   }
 
   useEffect(() => {
