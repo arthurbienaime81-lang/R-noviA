@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { clorChantier, type ChantierActionState } from "./actions";
+import {
+  clorChantier,
+  obtenirUrlUploadPhotoChantier,
+  type ChantierActionState,
+} from "./actions";
 import { ProgressBar } from "@/components/ProgressBar";
 import { formatDate } from "@/lib/format";
+import { uploaderPhoto } from "@/lib/clientUpload";
 import type { Chantier } from "@/lib/types";
 
 const initialState: ChantierActionState = { error: null, success: false };
@@ -27,13 +32,37 @@ export function ClotureChantierForm({ chantier }: { chantier: Chantier }) {
   const [state, formAction] = useFormState(action, initialState);
   const [showForm, setShowForm] = useState(false);
   const [description, setDescription] = useState("");
-  const [photoSelectionnee, setPhotoSelectionnee] = useState(false);
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [uploadEnCours, setUploadEnCours] = useState(false);
+  const [uploadErreur, setUploadErreur] = useState<string | null>(null);
 
   // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
   const [successPrecedent, setSuccessPrecedent] = useState(state.success);
   if (state.success !== successPrecedent) {
     setSuccessPrecedent(state.success);
     if (state.success) setShowForm(false);
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    setPhotoPath(null);
+    setUploadErreur(null);
+    if (!file) return;
+
+    setUploadEnCours(true);
+    const resultat = await uploaderPhoto(
+      file,
+      "chantier-photos",
+      (contentType) => obtenirUrlUploadPhotoChantier(chantier.id, contentType),
+      { recompresser: { maxDimension: 1920, qualite: 0.82 } },
+    );
+    setUploadEnCours(false);
+
+    if (!resultat.path) {
+      setUploadErreur(resultat.error ?? "Impossible d'envoyer la photo.");
+      return;
+    }
+    setPhotoPath(resultat.path);
   }
 
   return (
@@ -86,12 +115,21 @@ export function ClotureChantierForm({ chantier }: { chantier: Chantier }) {
                 </label>
                 <input
                   type="file"
-                  name="photo"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   required
-                  onChange={(e) => setPhotoSelectionnee(!!e.target.files?.[0])}
+                  onChange={handlePhotoChange}
                   className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
                 />
+                <input type="hidden" name="photoPath" value={photoPath ?? ""} />
+                {uploadEnCours && (
+                  <p className="mt-1 text-xs text-slate-500">Envoi de la photo...</p>
+                )}
+                {uploadErreur && (
+                  <p className="mt-1 text-xs text-red-600">{uploadErreur}</p>
+                )}
+                {photoPath && !uploadEnCours && (
+                  <p className="mt-1 text-xs text-green-600">Photo prête ✓</p>
+                )}
               </div>
               <div className="flex gap-2">
                 <button
@@ -102,7 +140,7 @@ export function ClotureChantierForm({ chantier }: { chantier: Chantier }) {
                   Annuler
                 </button>
                 <ClotureSubmitButton
-                  canSubmit={Boolean(description.trim()) && photoSelectionnee}
+                  canSubmit={Boolean(description.trim()) && Boolean(photoPath) && !uploadEnCours}
                 />
               </div>
             </form>

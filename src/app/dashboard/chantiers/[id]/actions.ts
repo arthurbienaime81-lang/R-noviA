@@ -15,7 +15,10 @@ import type {
   StatutEtape,
   Priorite,
 } from "@/lib/types";
-import { validatePhotoFile, extensionFromMimeType } from "@/lib/uploads";
+import {
+  genererUrlUploadSignee,
+  type ResultatUrlSignee,
+} from "@/lib/uploads";
 import { erreurLongueur } from "@/lib/validation";
 
 export type ChantierActionState = { error: string | null; success: boolean };
@@ -168,6 +171,31 @@ export async function toggleEtape(
   revalidatePath("/dashboard");
 }
 
+// ━━━ Upload direct navigateur -> Supabase Storage (URL signée) ━━━
+//
+// Le fichier ne transite plus par ces Server Actions : le navigateur envoie
+// la photo directement à Supabase Storage via l'URL renvoyée ici, puis
+// soumet le formulaire (clorChantier/uploadPhoto/clorReclamation) avec
+// seulement le chemin obtenu — jamais le fichier lui-même. Contourne ainsi
+// la limite de taille de requête des Server Actions (1 Mo par défaut) et
+// celle, non contournable, de Vercel (4,5 Mo par Function).
+
+export async function obtenirUrlUploadPhotoChantier(
+  chantierId: string,
+  contentType: string,
+): Promise<ResultatUrlSignee> {
+  const supabase = await createClient();
+  return genererUrlUploadSignee(supabase, "chantier-photos", chantierId, contentType);
+}
+
+export async function obtenirUrlUploadPhotoReclamation(
+  reclamationId: string,
+  contentType: string,
+): Promise<ResultatUrlSignee> {
+  const supabase = await createClient();
+  return genererUrlUploadSignee(supabase, "reclamation-photos", reclamationId, contentType);
+}
+
 // ━━━ Clôture du chantier (progression 100 % requise, preuve photo obligatoire) ━━━
 
 export async function clorChantier(
@@ -176,7 +204,7 @@ export async function clorChantier(
   formData: FormData,
 ): Promise<ChantierActionState> {
   const description = String(formData.get("description_cloture") ?? "").trim();
-  const photo = formData.get("photo") as File | null;
+  const photoPath = String(formData.get("photoPath") ?? "").trim();
 
   if (!description) {
     return {
@@ -186,12 +214,8 @@ export async function clorChantier(
   }
   const erreurDescription = erreurLongueur(description, 2000, "La description de fin de chantier");
   if (erreurDescription) return { error: erreurDescription, success: false };
-  if (!photo || photo.size === 0) {
+  if (!photoPath) {
     return { error: "Une photo finale est obligatoire.", success: false };
-  }
-  const photoError = validatePhotoFile(photo);
-  if (photoError) {
-    return { error: photoError, success: false };
   }
 
   const supabase = await createClient();
@@ -212,20 +236,23 @@ export async function clorChantier(
     return { error: "Ce chantier est déjà clôturé.", success: false };
   }
 
-  const ext = extensionFromMimeType(photo.type);
-  const path = `${chantierId}/${crypto.randomUUID()}.${ext}`;
-
-  const { error: uploadError } = await supabase.storage
+  // Le client a uploadé directement vers Supabase Storage (URL signée) —
+  // on vérifie ici que ce fichier existe bel et bien avant d'enregistrer
+  // quoi que ce soit, plutôt que de faire confiance à un chemin fourni par
+  // le client sans jamais vérifier qu'un upload a réellement eu lieu.
+  const { data: existePhoto } = await supabase.storage
     .from("chantier-photos")
-    .upload(path, photo, { contentType: photo.type });
-
-  if (uploadError) {
-    return { error: "Impossible d'envoyer la photo.", success: false };
+    .exists(photoPath);
+  if (!existePhoto) {
+    return {
+      error: "La photo n'a pas été reçue correctement. Merci de la renvoyer.",
+      success: false,
+    };
   }
 
   const {
     data: { publicUrl },
-  } = supabase.storage.from("chantier-photos").getPublicUrl(path);
+  } = supabase.storage.from("chantier-photos").getPublicUrl(photoPath);
 
   await supabase.from("photos").insert({
     chantier_id: chantierId,
@@ -277,34 +304,30 @@ export async function uploadPhoto(
   _prevState: ChantierActionState,
   formData: FormData,
 ): Promise<ChantierActionState> {
-  const file = formData.get("photo") as File | null;
+  const photoPath = String(formData.get("photoPath") ?? "").trim();
   const caption = String(formData.get("caption") ?? "").trim();
 
-  if (!file || file.size === 0) {
+  if (!photoPath) {
     return { error: "Merci de sélectionner une photo.", success: false };
-  }
-  const fileError = validatePhotoFile(file);
-  if (fileError) {
-    return { error: fileError, success: false };
   }
   const erreurCaption = erreurLongueur(caption, 200, "La légende");
   if (erreurCaption) return { error: erreurCaption, success: false };
 
   const supabase = await createClient();
-  const ext = extensionFromMimeType(file.type);
-  const path = `${chantierId}/${crypto.randomUUID()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
+  const { data: existePhoto } = await supabase.storage
     .from("chantier-photos")
-    .upload(path, file, { contentType: file.type });
-
-  if (uploadError) {
-    return { error: "Impossible d'envoyer la photo.", success: false };
+    .exists(photoPath);
+  if (!existePhoto) {
+    return {
+      error: "La photo n'a pas été reçue correctement. Merci de la renvoyer.",
+      success: false,
+    };
   }
 
   const {
     data: { publicUrl },
-  } = supabase.storage.from("chantier-photos").getPublicUrl(path);
+  } = supabase.storage.from("chantier-photos").getPublicUrl(photoPath);
 
   const { error: insertError } = await supabase.from("photos").insert({
     chantier_id: chantierId,
@@ -465,7 +488,7 @@ export async function clorReclamation(
   formData: FormData,
 ): Promise<ChantierActionState> {
   const description = String(formData.get("description_resolution") ?? "").trim();
-  const photo = formData.get("photo") as File | null;
+  const photoPath = String(formData.get("photoPath") ?? "").trim();
 
   if (!description) {
     return {
@@ -475,32 +498,28 @@ export async function clorReclamation(
   }
   const erreurDescription = erreurLongueur(description, 2000, "La description de l'intervention");
   if (erreurDescription) return { error: erreurDescription, success: false };
-  if (!photo || photo.size === 0) {
+  if (!photoPath) {
     return {
       error: "Une photo « après intervention » est obligatoire.",
       success: false,
     };
   }
-  const photoError = validatePhotoFile(photo);
-  if (photoError) {
-    return { error: photoError, success: false };
-  }
 
   const supabase = await createClient();
-  const ext = extensionFromMimeType(photo.type);
-  const path = `${reclamationId}/${crypto.randomUUID()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
+  const { data: existePhoto } = await supabase.storage
     .from("reclamation-photos")
-    .upload(path, photo, { contentType: photo.type });
-
-  if (uploadError) {
-    return { error: "Impossible d'envoyer la photo.", success: false };
+    .exists(photoPath);
+  if (!existePhoto) {
+    return {
+      error: "La photo n'a pas été reçue correctement. Merci de la renvoyer.",
+      success: false,
+    };
   }
 
   const {
     data: { publicUrl },
-  } = supabase.storage.from("reclamation-photos").getPublicUrl(path);
+  } = supabase.storage.from("reclamation-photos").getPublicUrl(photoPath);
 
   await supabase.from("reclamation_photos").insert({
     reclamation_id: reclamationId,

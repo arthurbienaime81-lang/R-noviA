@@ -12,8 +12,8 @@ import {
 import { getPrioriteForSujet, estHeureOuvree } from "@/lib/priorites";
 import {
   MAX_PHOTOS_RECLAMATION,
-  validatePhotoFile,
-  extensionFromMimeType,
+  genererUrlUploadSignee,
+  type ResultatUrlSignee,
 } from "@/lib/uploads";
 import { sousLaLimite } from "@/lib/rateLimit";
 import { erreurLongueur } from "@/lib/validation";
@@ -35,6 +35,27 @@ async function resolveChantier(token: string) {
   return chantier;
 }
 
+/**
+ * Génère l'URL d'upload signée pour une photo jointe à une réclamation
+ * client — appelée avant même la création de la réclamation (le formulaire
+ * n'est pas encore soumis), donc scopée au chantier résolu depuis le token
+ * plutôt qu'à un reclamation_id qui n'existe pas encore. Le navigateur
+ * envoie ensuite le fichier directement à Supabase Storage, sans jamais
+ * passer par une Server Action (voir dashboard/chantiers/[id]/actions.ts
+ * pour le raisonnement complet sur les limites de taille contournées).
+ */
+export async function obtenirUrlUploadPhotoReclamationClient(
+  token: string,
+  contentType: string,
+): Promise<ResultatUrlSignee> {
+  const chantier = await resolveChantier(token);
+  if (!chantier) {
+    return { error: "Chantier introuvable." };
+  }
+  const admin = createAdminClient();
+  return genererUrlUploadSignee(admin, "reclamation-photos", chantier.id, contentType);
+}
+
 export async function submitReclamation(
   token: string,
   _prevState: PublicActionState,
@@ -43,9 +64,9 @@ export async function submitReclamation(
   const canal = String(formData.get("canal") ?? "Formulaire web").trim();
   const sujet = String(formData.get("sujet") ?? "").trim();
   const message = String(formData.get("message") ?? "").trim();
-  const photos = formData
-    .getAll("photos")
-    .filter((f): f is File => f instanceof File && f.size > 0);
+  const photoPaths = formData
+    .getAll("photoPaths")
+    .filter((p): p is string => typeof p === "string" && p.trim().length > 0);
 
   if (!sujet || !message) {
     return {
@@ -61,20 +82,15 @@ export async function submitReclamation(
     if (erreur) return { error: erreur, success: false };
   }
 
-  // Toujours revalider côté serveur : le nombre, le type et la taille des
-  // fichiers ne doivent jamais être fiés au seul contrôle côté client, qui
-  // peut être contourné par un appel API direct.
-  if (photos.length > MAX_PHOTOS_RECLAMATION) {
+  // Toujours revalider côté serveur : le nombre de photos ne doit jamais
+  // être fié au seul contrôle côté client, qui peut être contourné par un
+  // appel API direct. Chaque fichier a déjà été validé (type, taille) par
+  // la contrainte du bucket au moment de l'upload direct.
+  if (photoPaths.length > MAX_PHOTOS_RECLAMATION) {
     return {
       error: `Vous pouvez joindre au maximum ${MAX_PHOTOS_RECLAMATION} photos.`,
       success: false,
     };
-  }
-  for (const photo of photos) {
-    const validationError = validatePhotoFile(photo);
-    if (validationError) {
-      return { error: validationError, success: false };
-    }
   }
 
   const chantier = await resolveChantier(token);
@@ -107,15 +123,20 @@ export async function submitReclamation(
     return { error: "Impossible d'envoyer la réclamation.", success: false };
   }
 
+  // Les photos ont déjà été envoyées directement à Supabase Storage par le
+  // navigateur (URL signée obtenue via obtenirUrlUploadPhotoReclamationClient,
+  // scopée au chantier puisque la réclamation n'existait pas encore à ce
+  // moment). On vérifie ici que chaque fichier annoncé existe réellement
+  // avant de l'associer à cette réclamation, plutôt que de faire confiance
+  // à un chemin fourni par le client sans jamais vérifier qu'un upload a eu
+  // lieu — une photo manquante est ignorée sans faire échouer tout l'envoi.
   const photoUrls: string[] = [];
-  for (const photo of photos) {
-    const ext = extensionFromMimeType(photo.type);
-    const path = `${reclamation.id}/${crypto.randomUUID()}.${ext}`;
-    const { error: uploadError } = await admin.storage
+  for (const path of photoPaths) {
+    const { data: existePhoto } = await admin.storage
       .from("reclamation-photos")
-      .upload(path, photo, { contentType: photo.type });
+      .exists(path);
 
-    if (!uploadError) {
+    if (existePhoto) {
       const {
         data: { publicUrl },
       } = admin.storage.from("reclamation-photos").getPublicUrl(path);

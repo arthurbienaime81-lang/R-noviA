@@ -7,12 +7,14 @@ import {
   updateNoteInterne,
   prendreEnCharge,
   clorReclamation,
+  obtenirUrlUploadPhotoReclamation,
   type ChantierActionState,
 } from "./actions";
 import { useTransition } from "react";
 import { PRIORITE_STYLES, PRIORITE_LABELS } from "@/lib/priorites";
 import { formatDate } from "@/lib/format";
 import { StatutReclamationBadge } from "@/components/StatutReclamationBadge";
+import { uploaderPhoto } from "@/lib/clientUpload";
 import type {
   Priorite,
   Reclamation,
@@ -57,7 +59,9 @@ export function ReclamationCard({
   );
   const [showClotureForm, setShowClotureForm] = useState(false);
   const [descriptionResolution, setDescriptionResolution] = useState("");
-  const [photoSelectionnee, setPhotoSelectionnee] = useState(false);
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [uploadEnCours, setUploadEnCours] = useState(false);
+  const [uploadErreur, setUploadErreur] = useState<string | null>(null);
 
   // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
   const [clotureSuccessPrecedent, setClotureSuccessPrecedent] = useState(
@@ -66,6 +70,28 @@ export function ReclamationCard({
   if (clotureState.success !== clotureSuccessPrecedent) {
     setClotureSuccessPrecedent(clotureState.success);
     if (clotureState.success) setShowClotureForm(false);
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    setPhotoPath(null);
+    setUploadErreur(null);
+    if (!file) return;
+
+    setUploadEnCours(true);
+    const resultat = await uploaderPhoto(
+      file,
+      "reclamation-photos",
+      (contentType) => obtenirUrlUploadPhotoReclamation(reclamation.id, contentType),
+      { recompresser: { maxDimension: 1920, qualite: 0.82 } },
+    );
+    setUploadEnCours(false);
+
+    if (!resultat.path) {
+      setUploadErreur(resultat.error ?? "Impossible d'envoyer la photo.");
+      return;
+    }
+    setPhotoPath(resultat.path);
   }
 
   function handleNoteSave() {
@@ -221,12 +247,19 @@ export function ReclamationCard({
             </label>
             <input
               type="file"
-              name="photo"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               required
-              onChange={(e) => setPhotoSelectionnee(!!e.target.files?.[0])}
+              onChange={handlePhotoChange}
               className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
             />
+            <input type="hidden" name="photoPath" value={photoPath ?? ""} />
+            {uploadEnCours && (
+              <p className="mt-1 text-xs text-slate-500">Envoi de la photo...</p>
+            )}
+            {uploadErreur && <p className="mt-1 text-xs text-red-600">{uploadErreur}</p>}
+            {photoPath && !uploadEnCours && (
+              <p className="mt-1 text-xs text-green-600">Photo prête ✓</p>
+            )}
           </div>
           <div className="flex gap-2">
             <button
@@ -237,7 +270,7 @@ export function ReclamationCard({
               Annuler
             </button>
             <ClotureSubmitButton
-              canSubmit={Boolean(descriptionResolution.trim()) && photoSelectionnee}
+              canSubmit={Boolean(descriptionResolution.trim()) && Boolean(photoPath) && !uploadEnCours}
             />
           </div>
         </form>

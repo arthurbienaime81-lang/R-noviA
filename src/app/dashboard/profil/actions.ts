@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { validatePhotoFile, extensionFromMimeType } from "@/lib/uploads";
+import {
+  genererUrlUploadSignee,
+  type ResultatUrlSignee,
+} from "@/lib/uploads";
 import { erreurLongueur } from "@/lib/validation";
 
 export type ProfilActionState = { error: string | null; success: boolean };
@@ -52,18 +55,43 @@ export async function updateProfil(
   return { error: null, success: true };
 }
 
+/**
+ * Génère l'URL d'upload signée pour le logo — le navigateur envoie ensuite
+ * le fichier directement à Supabase Storage, sans jamais passer par une
+ * Server Action (voir dashboard/chantiers/[id]/actions.ts pour le
+ * raisonnement complet).
+ */
+export async function obtenirUrlUploadLogo(contentType: string): Promise<ResultatUrlSignee> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Session expirée, reconnectez-vous." };
+  }
+
+  const { data: entreprise } = await supabase
+    .from("entreprises")
+    .select("id")
+    .eq("user_id", user.id)
+    .single();
+
+  if (!entreprise) {
+    return { error: "Impossible de retrouver votre entreprise." };
+  }
+
+  return genererUrlUploadSignee(supabase, "logos", entreprise.id, contentType);
+}
+
 export async function uploadLogo(
   _prevState: ProfilActionState,
   formData: FormData,
 ): Promise<ProfilActionState> {
-  const file = formData.get("logo") as File | null;
+  const logoPath = String(formData.get("logoPath") ?? "").trim();
 
-  if (!file || file.size === 0) {
+  if (!logoPath) {
     return { error: "Merci de sélectionner une image.", success: false };
-  }
-  const fileError = validatePhotoFile(file);
-  if (fileError) {
-    return { error: fileError, success: false };
   }
 
   const supabase = await createClient();
@@ -85,24 +113,21 @@ export async function uploadLogo(
     return { error: "Impossible de retrouver votre entreprise.", success: false };
   }
 
-  const ext = extensionFromMimeType(file.type);
-  const path = `${entreprise.id}/logo.${ext}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("logos")
-    .upload(path, file, { contentType: file.type, upsert: true });
-
-  if (uploadError) {
-    return { error: "Impossible d'envoyer le logo.", success: false };
+  const { data: existeLogo } = await supabase.storage.from("logos").exists(logoPath);
+  if (!existeLogo) {
+    return {
+      error: "Le logo n'a pas été reçu correctement. Merci de le renvoyer.",
+      success: false,
+    };
   }
 
   const {
     data: { publicUrl },
-  } = supabase.storage.from("logos").getPublicUrl(path);
+  } = supabase.storage.from("logos").getPublicUrl(logoPath);
 
   const { error: updateError } = await supabase
     .from("entreprises")
-    .update({ logo_url: `${publicUrl}?t=${Date.now()}` })
+    .update({ logo_url: publicUrl })
     .eq("id", entreprise.id);
 
   if (updateError) {
