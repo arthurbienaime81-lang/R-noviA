@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { submitReclamation, obtenirUrlUploadPhotoReclamationClient, type PublicActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CATEGORIES_RECLAMATION, CANAUX_RECLAMATION } from "@/lib/priorites";
@@ -21,7 +20,7 @@ type PhotoEnCours = {
 
 export function ReclamationForm({ token }: { token: string }) {
   const action = submitReclamation.bind(null, token);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const [photos, setPhotos] = useState<PhotoEnCours[]>([]);
 
