@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useState } from "react";
+import { useFormStatus } from "react-dom";
 import {
   updatePrioriteReclamation,
   updateNoteInterne,
@@ -53,7 +53,7 @@ export function ReclamationCard({
   const [noteError, setNoteError] = useState<string | null>(null);
 
   const clotureAction = clorReclamation.bind(null, chantierId, reclamation.id);
-  const [clotureState, clotureFormAction] = useFormState(
+  const [clotureState, clotureFormAction] = useActionState(
     clotureAction,
     initialClotureState,
   );

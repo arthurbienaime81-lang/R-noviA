@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { uploadPhoto, obtenirUrlUploadPhotoChantier, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { uploaderPhoto } from "@/lib/clientUpload";
@@ -10,7 +9,7 @@ const initialState: ChantierActionState = { error: null, success: false };
 
 export function PhotoUpload({ chantierId }: { chantierId: string }) {
   const action = uploadPhoto.bind(null, chantierId);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
