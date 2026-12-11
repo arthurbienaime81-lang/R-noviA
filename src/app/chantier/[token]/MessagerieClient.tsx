@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { sendMessageClient, type PublicActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatDateHeure } from "@/lib/format";
@@ -17,7 +16,7 @@ export function MessagerieClient({
   messages: Message[];
 }) {
   const action = sendMessageClient.bind(null, token);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   // État local affiché immédiatement à l'envoi — voir Messagerie.tsx
   // (composant miroir côté dashboard) pour le détail du raisonnement.
