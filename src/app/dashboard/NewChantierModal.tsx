@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createChantier, type NewChantierState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DARK_GOLD_BUTTON_CLASSES } from "@/lib/styles";
@@ -10,7 +9,7 @@ const initialState: NewChantierState = { error: null, success: false };
 
 export function NewChantierModal() {
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useFormState(createChantier, initialState);
+  const [state, formAction] = useActionState(createChantier, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
   // Ajustement pendant le rendu (pas dans un effet — react-hooks/set-state-in-effect) :
