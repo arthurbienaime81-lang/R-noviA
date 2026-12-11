@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { updateProfil, type ProfilActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DARK_GOLD_BUTTON_CLASSES } from "@/lib/styles";
@@ -9,7 +9,7 @@ import type { Entreprise } from "@/lib/types";
 const initialState: ProfilActionState = { error: null, success: false };
 
 export function ProfilForm({ entreprise }: { entreprise: Entreprise }) {
-  const [state, formAction] = useFormState(updateProfil, initialState);
+  const [state, formAction] = useActionState(updateProfil, initialState);
 
   return (
     <form action={formAction} className="space-y-4">
