@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import Link from "next/link";
 import { register, type RegisterState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 const initialState: RegisterState = { error: null, info: null };
 
 export function RegisterForm() {
-  const [state, formAction] = useFormState(register, initialState);
+  const [state, formAction] = useActionState(register, initialState);
 
   return (
     <form action={formAction} className="space-y-4">
