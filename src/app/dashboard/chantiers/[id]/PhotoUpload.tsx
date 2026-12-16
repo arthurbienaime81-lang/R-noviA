@@ -15,6 +15,7 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [uploadEnCours, setUploadEnCours] = useState(false);
   const [uploadErreur, setUploadErreur] = useState<string | null>(null);
+  const [caption, setCaption] = useState("");
 
   // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
   const [successPrecedent, setSuccessPrecedent] = useState(state.success);
@@ -24,6 +25,7 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
       setPreview(null);
       setPhotoPath(null);
       setUploadErreur(null);
+      setCaption("");
     }
   }
 
@@ -85,6 +87,8 @@ export function PhotoUpload({ chantierId }: { chantierId: string }) {
       <input
         type="text"
         name="caption"
+        value={caption}
+        onChange={(e) => setCaption(e.target.value)}
         placeholder="Légende (optionnel)"
         maxLength={200}
         className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
