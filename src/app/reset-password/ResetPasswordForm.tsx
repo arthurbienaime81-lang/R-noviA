@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import Link from "next/link";
 import { requestPasswordReset, type ResetState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 const initialState: ResetState = { error: null, success: false };
 
 export function ResetPasswordForm() {
-  const [state, formAction] = useFormState(requestPasswordReset, initialState);
+  const [state, formAction] = useActionState(requestPasswordReset, initialState);
 
   if (state.success) {
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { submitAvis, type AvisActionState } from "./actions";
 import { StarRating } from "./StarRating";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -17,7 +17,7 @@ export function AvisForm({
   googleMapsUrl: string | null;
 }) {
   const action = submitAvis.bind(null, token);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
 
   if (state.success && state.note !== null) {
     if (state.note >= 4) {

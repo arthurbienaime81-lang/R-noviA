@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useState } from "react";
+import { useFormStatus } from "react-dom";
 import {
   clorChantier,
   obtenirUrlUploadPhotoChantier,
@@ -29,7 +29,7 @@ function ClotureSubmitButton({ canSubmit }: { canSubmit: boolean }) {
 
 export function ClotureChantierForm({ chantier }: { chantier: Chantier }) {
   const action = clorChantier.bind(null, chantier.id);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
   const [showForm, setShowForm] = useState(false);
   const [description, setDescription] = useState("");
   const [photoPath, setPhotoPath] = useState<string | null>(null);

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { uploadLogo, obtenirUrlUploadLogo, type ProfilActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DARK_GOLD_BUTTON_CLASSES } from "@/lib/styles";
@@ -10,7 +9,7 @@ import { uploaderPhoto } from "@/lib/clientUpload";
 const initialState: ProfilActionState = { error: null, success: false };
 
 export function LogoUpload({ logoUrl }: { logoUrl: string | null }) {
-  const [state, formAction] = useFormState(uploadLogo, initialState);
+  const [state, formAction] = useActionState(uploadLogo, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [logoPath, setLogoPath] = useState<string | null>(null);

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { sendMessageEntreprise, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatDateHeure } from "@/lib/format";
@@ -17,7 +16,7 @@ export function Messagerie({
   messages: Message[];
 }) {
   const action = sendMessageEntreprise.bind(null, chantierId);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const [messages, setMessages] = useState(messagesInitiaux);
   // Ajustement pendant le rendu (pas dans un effet) : quand la Server Action

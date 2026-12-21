@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { login, type AuthState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +10,7 @@ const initialState: AuthState = { error: null };
 const LOGIN_INTRO_FLAG = "renovia-show-login-intro";
 
 export function LoginForm({ redirectTo }: { redirectTo: string }) {
-  const [state, formAction] = useFormState(login, initialState);
+  const [state, formAction] = useActionState(login, initialState);
 
   useEffect(() => {
     // Identifiants refusés : la connexion n'a pas abouti, on retire le

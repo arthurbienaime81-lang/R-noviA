@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef } from "react";
 import { changePassword, type PasswordActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DARK_GOLD_BUTTON_CLASSES } from "@/lib/styles";
@@ -9,7 +8,7 @@ import { DARK_GOLD_BUTTON_CLASSES } from "@/lib/styles";
 const initialState: PasswordActionState = { error: null, success: false };
 
 export function PasswordForm() {
-  const [state, formAction] = useFormState(changePassword, initialState);
+  const [state, formAction] = useActionState(changePassword, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

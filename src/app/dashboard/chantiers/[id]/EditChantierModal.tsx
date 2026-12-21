@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useState } from "react";
 import { updateChantier, type ChantierActionState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Chantier } from "@/lib/types";
@@ -11,7 +10,7 @@ const initialState: ChantierActionState = { error: null, success: false };
 export function EditChantierModal({ chantier }: { chantier: Chantier }) {
   const [open, setOpen] = useState(false);
   const action = updateChantier.bind(null, chantier.id);
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
 
   // Ajustement pendant le rendu (pas dans un effet) : voir NewChantierModal.tsx.
   const [successPrecedent, setSuccessPrecedent] = useState(state.success);
