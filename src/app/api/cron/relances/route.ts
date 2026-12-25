@@ -46,6 +46,13 @@ async function logActivite(
     .insert({ reclamation_id: reclamationId, description });
 }
 
+// Vercel Cron déclenche toujours une requête GET (jamais POST) — ce handler
+// est un simple alias du POST existant, utilisé par le bouton "Vérifier les
+// relances" du tableau de bord. Même logique, même autorisation.
+export async function GET(request: NextRequest) {
+  return POST(request);
+}
+
 export async function POST(request: NextRequest) {
   if (!(await isAuthorized(request))) {
     return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
